@@ -117,8 +117,7 @@ export default function LoginScreen() {
             {loading ? 'در حال بررسی...' : 'ورود به سیستم'}
           </button>
         </form>
-
-        {/* دکمه‌های ورود سریع تستی جهت سهولت */}
+        {/*
         <div className="mt-8 pt-6 border-t border-slate-800 text-center">
           <p className="text-[11px] text-slate-500 font-semibold mb-3">
             ورود سریع بر اساس نقش‌های تعیین شده:
@@ -143,6 +142,7 @@ export default function LoginScreen() {
             </button>
           </div>
         </div>
+        */}
       </div>
     </div>
   );
