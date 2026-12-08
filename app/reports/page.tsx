@@ -6,6 +6,8 @@ import {
   ArrowRight,
   BarChart3,
   Calendar,
+  ChevronLeft,
+  ChevronRight,
   CreditCard,
   Crown,
   Lock,
@@ -21,6 +23,7 @@ import { useAuth } from '@/lib/authContext';
 import { getInvoices } from '@/lib/dataService';
 import { formatNumber, formatShamsiDate, formatToman } from '@/lib/utils';
 import { Invoice } from '@/types/database';
+import { jalaaliMonthLength, toGregorian, toJalaali } from 'jalaali-js';
 
 type Timeframe = 'daily' | 'weekly' | 'monthly' | 'all' | 'custom';
 
@@ -31,11 +34,37 @@ interface ChartBucket {
   profit: number;
 }
 
+const JALALI_MONTHS = [
+  'فروردین', 'اردیبهشت', 'خرداد', 'تیر', 'مرداد', 'شهریور',
+  'مهر', 'آبان', 'آذر', 'دی', 'بهمن', 'اسفند',
+];
+
 function toDateKey(date: Date): string {
   const year = date.getFullYear();
   const month = String(date.getMonth() + 1).padStart(2, '0');
   const day = String(date.getDate()).padStart(2, '0');
   return `${year}-${month}-${day}`;
+}
+
+function toJalaliDateKey(jy: number, jm: number, jd: number): string {
+  const { gy, gm, gd } = toGregorian(jy, jm, jd);
+  return toDateKey(new Date(gy, gm - 1, gd));
+}
+
+function getJalaliDateFromKey(dateKey: string) {
+  const [year, month, day] = dateKey.split('-').map(Number);
+  return toJalaali(year, month, day);
+}
+
+function getJalaliDateLabel(dateKey: string): string {
+  if (!dateKey) return 'انتخاب تاریخ';
+  const { jy, jm, jd } = getJalaliDateFromKey(dateKey);
+  return `${formatNumber(jd)} ${JALALI_MONTHS[jm - 1]} ${formatNumber(jy)}`;
+}
+
+function getCurrentJalaliMonthStart(): string {
+  const { jy, jm } = toJalaali(new Date());
+  return toJalaliDateKey(jy, jm, 1);
 }
 
 function getInvoiceDateKey(invoice: Invoice): string {
@@ -107,11 +136,13 @@ export default function ReportsPage() {
   const [invoices, setInvoices] = useState<Invoice[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
-  const [startDate, setStartDate] = useState(() => {
-    const now = new Date();
-    return toDateKey(new Date(now.getFullYear(), now.getMonth(), 1));
-  });
+  const [startDate, setStartDate] = useState(getCurrentJalaliMonthStart);
   const [endDate, setEndDate] = useState(() => toDateKey(new Date()));
+  const [openDatePicker, setOpenDatePicker] = useState<'start' | 'end' | null>(null);
+  const [calendarMonth, setCalendarMonth] = useState(() => {
+    const { jy, jm } = toJalaali(new Date());
+    return { jy, jm };
+  });
 
   useEffect(() => {
     if (!isAdmin) return;
@@ -141,7 +172,8 @@ export default function ReportsPage() {
     const startOfWeek = new Date(now);
     startOfWeek.setDate(now.getDate() - 6);
     const weekStart = toDateKey(startOfWeek);
-    const monthStart = toDateKey(new Date(now.getFullYear(), now.getMonth(), 1));
+    const { jy, jm } = toJalaali(now);
+    const monthStart = toJalaliDateKey(jy, jm, 1);
 
     return invoices.filter((invoice) => {
       const dateKey = getInvoiceDateKey(invoice);
@@ -235,9 +267,11 @@ export default function ReportsPage() {
 
   return (
     <div className="space-y-5 pb-4">
-      <section className="relative overflow-hidden rounded-[2rem] bg-gradient-to-br from-slate-950 via-slate-900 to-emerald-950 p-5 text-white shadow-xl sm:p-7">
-        <div className="pointer-events-none absolute -left-12 -top-20 h-56 w-56 rounded-full bg-amber-400/10 blur-3xl" />
-        <div className="relative flex flex-col justify-between gap-5 lg:flex-row lg:items-center">
+      <section className="relative rounded-[2rem] bg-gradient-to-br from-slate-950 via-slate-900 to-emerald-950 p-5 text-white shadow-xl sm:p-7">
+        <div className="pointer-events-none absolute inset-0 overflow-hidden rounded-[2rem]">
+          <div className="absolute -left-12 -top-20 h-56 w-56 rounded-full bg-amber-400/10 blur-3xl" />
+        </div>
+        <div className="relative z-10 flex flex-col justify-between gap-5 lg:flex-row lg:items-center">
           <div>
             <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/10 px-3 py-1 text-[11px] font-semibold text-amber-200">
               <Sparkles className="h-3.5 w-3.5" />
@@ -258,7 +292,15 @@ export default function ReportsPage() {
               <button
                 key={key}
                 type="button"
-                onClick={() => setTimeframe(key)}
+                onClick={() => {
+                  setTimeframe(key);
+                  if (key === 'custom') {
+                    setOpenDatePicker('start');
+                    setCalendarMonth(getJalaliDateFromKey(startDate));
+                  } else {
+                    setOpenDatePicker(null);
+                  }
+                }}
                 className={`rounded-xl px-3 py-2 text-xs font-bold transition-all ${
                   timeframe === key
                     ? 'bg-amber-400 text-slate-950 shadow-md'
@@ -273,30 +315,36 @@ export default function ReportsPage() {
 
         {timeframe === 'custom' && (
           <div className="relative mt-5 flex flex-col gap-3 rounded-2xl border border-white/10 bg-white/[0.07] p-3 sm:flex-row sm:items-end">
-            <label className="flex-1 space-y-1.5 text-xs font-semibold text-slate-300">
-              از تاریخ
-              <span className="relative block">
-                <Calendar className="absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-                <input
-                  type="date"
-                  value={startDate}
-                  onChange={(event) => setStartDate(event.target.value)}
-                  className="w-full rounded-xl border border-white/10 bg-slate-900 py-2.5 pr-9 pl-3 text-sm text-white outline-none focus:border-amber-400"
-                />
-              </span>
-            </label>
-            <label className="flex-1 space-y-1.5 text-xs font-semibold text-slate-300">
-              تا تاریخ
-              <span className="relative block">
-                <Calendar className="absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-                <input
-                  type="date"
-                  value={endDate}
-                  onChange={(event) => setEndDate(event.target.value)}
-                  className="w-full rounded-xl border border-white/10 bg-slate-900 py-2.5 pr-9 pl-3 text-sm text-white outline-none focus:border-amber-400"
-                />
-              </span>
-            </label>
+            <JalaliDateField
+              label="از تاریخ"
+              value={startDate}
+              isOpen={openDatePicker === 'start'}
+              month={calendarMonth}
+              onToggle={() => {
+                setOpenDatePicker(openDatePicker === 'start' ? null : 'start');
+                setCalendarMonth(getJalaliDateFromKey(startDate));
+              }}
+              onMonthChange={setCalendarMonth}
+              onChange={(date) => {
+                setStartDate(date);
+                setOpenDatePicker(null);
+              }}
+            />
+            <JalaliDateField
+              label="تا تاریخ"
+              value={endDate}
+              isOpen={openDatePicker === 'end'}
+              month={calendarMonth}
+              onToggle={() => {
+                setOpenDatePicker(openDatePicker === 'end' ? null : 'end');
+                setCalendarMonth(getJalaliDateFromKey(endDate));
+              }}
+              onMonthChange={setCalendarMonth}
+              onChange={(date) => {
+                setEndDate(date);
+                setOpenDatePicker(null);
+              }}
+            />
             {dateRangeError && <p className="text-xs font-semibold text-red-300">تاریخ شروع باید قبل از تاریخ پایان باشد.</p>}
           </div>
         )}
@@ -566,6 +614,102 @@ function EmptyState({ text }: { text: string }) {
     <div className="flex min-h-32 flex-col items-center justify-center rounded-2xl border border-dashed border-slate-200 bg-slate-50/60 px-4 py-6 text-center">
       <BarChart3 className="mb-2 h-6 w-6 text-slate-300" />
       <p className="text-xs text-slate-400">{text}</p>
+    </div>
+  );
+}
+
+function JalaliDateField({
+  label,
+  value,
+  isOpen,
+  month,
+  onToggle,
+  onMonthChange,
+  onChange,
+}: {
+  label: string;
+  value: string;
+  isOpen: boolean;
+  month: { jy: number; jm: number };
+  onToggle: () => void;
+  onMonthChange: (month: { jy: number; jm: number }) => void;
+  onChange: (date: string) => void;
+}) {
+  const firstDay = toGregorian(month.jy, month.jm, 1);
+  const firstWeekday = (new Date(firstDay.gy, firstDay.gm - 1, firstDay.gd).getDay() + 1) % 7;
+  const monthDays = jalaaliMonthLength(month.jy, month.jm);
+  const days = [
+    ...Array.from({ length: firstWeekday }, () => null),
+    ...Array.from({ length: monthDays }, (_, index) => index + 1),
+  ];
+
+  const moveMonth = (delta: number) => {
+    const nextMonth = new Date(month.jy, month.jm - 1 + delta, 1);
+    onMonthChange({ jy: nextMonth.getFullYear(), jm: nextMonth.getMonth() + 1 });
+  };
+
+  return (
+    <div className="relative flex-1 space-y-1.5 text-xs font-semibold text-slate-300">
+      <p>{label}</p>
+      <button
+        type="button"
+        onClick={onToggle}
+        aria-haspopup="dialog"
+        aria-expanded={isOpen}
+        className="flex w-full items-center gap-2 rounded-xl border border-white/10 bg-slate-900 px-3 py-2.5 text-right text-sm text-white outline-none transition-colors hover:border-amber-400 focus:border-amber-400"
+      >
+        <Calendar className="h-4 w-4 flex-shrink-0 text-amber-300" />
+        <span className="flex-1">{getJalaliDateLabel(value)}</span>
+        <ChevronRight className={`h-4 w-4 text-slate-400 transition-transform ${isOpen ? 'rotate-90' : ''}`} />
+      </button>
+
+      {isOpen && (
+        <div
+          role="dialog"
+          aria-label={`تقویم شمسی ${label}`}
+          className="absolute right-0 top-full z-50 mt-2 w-72 max-w-[calc(100vw-2.5rem)] rounded-2xl border border-slate-200 bg-white p-3 text-slate-800 shadow-2xl"
+        >
+          <div className="mb-3 flex items-center justify-between">
+            <button type="button" onClick={() => moveMonth(-1)} aria-label="ماه قبل" className="rounded-lg p-2 text-slate-500 hover:bg-slate-100 hover:text-slate-900">
+              <ChevronRight className="h-4 w-4" />
+            </button>
+            <span className="text-sm font-extrabold">{JALALI_MONTHS[month.jm - 1]} {formatNumber(month.jy)}</span>
+            <button type="button" onClick={() => moveMonth(1)} aria-label="ماه بعد" className="rounded-lg p-2 text-slate-500 hover:bg-slate-100 hover:text-slate-900">
+              <ChevronLeft className="h-4 w-4" />
+            </button>
+          </div>
+
+          <div className="mb-1 grid grid-cols-7 text-center text-[10px] font-bold text-slate-400">
+            {['ش', 'ی', 'د', 'س', 'چ', 'پ', 'ج'].map((day, index) => <span key={`${day}-${index}`} className="py-1">{day}</span>)}
+          </div>
+          <div className="grid grid-cols-7 gap-1">
+            {days.map((day, index) => {
+              if (!day) return <span key={`empty-${index}`} className="h-9" />;
+              const dateKey = toJalaliDateKey(month.jy, month.jm, day);
+              const isSelected = dateKey === value;
+              const isToday = dateKey === toDateKey(new Date());
+              return (
+                <button
+                  key={dateKey}
+                  type="button"
+                  onClick={() => onChange(dateKey)}
+                  aria-label={`${formatNumber(day)} ${JALALI_MONTHS[month.jm - 1]} ${formatNumber(month.jy)}`}
+                  aria-pressed={isSelected}
+                  className={`h-9 rounded-lg text-xs font-semibold transition-colors ${
+                    isSelected
+                      ? 'bg-amber-400 text-slate-950 shadow-sm'
+                      : isToday
+                        ? 'border border-amber-300 bg-amber-50 text-amber-800'
+                        : 'text-slate-700 hover:bg-slate-100'
+                  }`}
+                >
+                  {formatNumber(day)}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
     </div>
   );
 }
