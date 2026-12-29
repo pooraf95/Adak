@@ -32,7 +32,7 @@ export const VALID_USERS = [
   {
     username: 'user',
     password: '12345678',
-    name: 'آداک (شاگرد / ثبت فاکتور و تعویض)',
+    name: 'شاگرد ( ثبت فاکتور و مرجوعی)',
     role: 'staff' as UserRole,
   },
 ];
