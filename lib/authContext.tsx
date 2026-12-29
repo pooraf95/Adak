@@ -30,8 +30,8 @@ export const VALID_USERS = [
     role: 'admin' as UserRole,
   },
   {
-    username: 'Adak',
-    password: '123456',
+    username: 'user',
+    password: '12345678',
     name: 'آداک (شاگرد / ثبت فاکتور و تعویض)',
     role: 'staff' as UserRole,
   },
