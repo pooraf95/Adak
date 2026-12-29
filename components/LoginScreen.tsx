@@ -28,7 +28,7 @@ export default function LoginScreen() {
     }
   };
 
-  const handleQuickLogin = async (userKey: 'mehran' | 'Adak') => {
+  const handleQuickLogin = async (userKey: 'mehran' | 'user') => {
     setError('');
     setLoading(true);
     if (userKey === 'mehran') {
@@ -36,9 +36,9 @@ export default function LoginScreen() {
       setPassword('MehranAdak');
       await login('mehran', 'MehranAdak');
     } else {
-      setUsername('Adak');
-      setPassword('123456');
-      await login('Adak', '123456');
+      setUsername('user');
+      setPassword('12345678');
+      await login('user', '12345678');
     }
     setLoading(false);
   };
@@ -83,7 +83,7 @@ export default function LoginScreen() {
                 type="text"
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
-                placeholder="mehran یا Adak"
+                placeholder="mehran یا user"
                 className="w-full bg-slate-800/80 border border-slate-700 rounded-xl pr-10 pl-3.5 py-3 text-white text-sm focus:outline-none focus:ring-2 focus:ring-amber-500 placeholder-slate-500"
                 dir="ltr"
                 autoCapitalize="none"
