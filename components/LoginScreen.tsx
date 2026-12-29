@@ -2,10 +2,12 @@
 
 import React, { useState } from 'react';
 import { useAuth } from '@/lib/authContext';
-import { Store, Lock, User, ArrowLeft, ShieldCheck, KeyRound, AlertCircle } from 'lucide-react';
+import { Store, Lock, User, ArrowLeft, ShieldCheck, KeyRound, AlertCircle, Download } from 'lucide-react';
+import { usePWAInstall } from './PWAInstallPrompt';
 
 export default function LoginScreen() {
   const { login } = useAuth();
+  const { openPrompt, showInstallButton } = usePWAInstall();
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
@@ -117,6 +119,16 @@ export default function LoginScreen() {
             {loading ? 'در حال بررسی...' : 'ورود به سیستم'}
           </button>
         </form>
+        {showInstallButton && (
+          <button
+            type="button"
+            onClick={openPrompt}
+            className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl border border-slate-700 py-3 text-sm font-bold text-amber-400 transition hover:bg-slate-800"
+          >
+            <Download className="h-4 w-4" />
+            افزودن به صفحهٔ اصلی
+          </button>
+        )}
         {/*
         <div className="mt-8 pt-6 border-t border-slate-800 text-center">
           <p className="text-[11px] text-slate-500 font-semibold mb-3">

@@ -4,6 +4,7 @@ import React from 'react';
 import { AuthProvider, useAuth } from '@/lib/authContext';
 import LoginScreen from './LoginScreen';
 import Navbar from './Navbar';
+import PWAInstallPrompt from './PWAInstallPrompt';
 
 function AppContent({ children }: { children: React.ReactNode }) {
   const { user, isLoading } = useAuth();
@@ -34,7 +35,9 @@ function AppContent({ children }: { children: React.ReactNode }) {
 export default function AppWrapper({ children }: { children: React.ReactNode }) {
   return (
     <AuthProvider>
-      <AppContent>{children}</AppContent>
+      <PWAInstallPrompt>
+        <AppContent>{children}</AppContent>
+      </PWAInstallPrompt>
     </AuthProvider>
   );
 }

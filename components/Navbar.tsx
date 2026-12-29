@@ -12,8 +12,10 @@ import {
   Store,
   LogOut,
   Shield,
-  UserCheck
+  UserCheck,
+  Download
 } from 'lucide-react';
+import { usePWAInstall } from './PWAInstallPrompt';
 
 const ALL_NAV_ITEMS = [
   { href: '/', label: 'ثبت فاکتور', icon: Receipt, adminOnly: false },
@@ -26,6 +28,7 @@ const ALL_NAV_ITEMS = [
 export default function Navbar() {
   const pathname = usePathname();
   const { user, logout, isAdmin } = useAuth();
+  const { openPrompt, showInstallButton } = usePWAInstall();
 
   // فیلتر کردن آیتم‌های منو بر اساس سطح دسترسی (مخفی‌سازی گزارش سود برای کاربر غیرمدیر)
   const navItems = ALL_NAV_ITEMS.filter((item) => !item.adminOnly || isAdmin);
@@ -81,6 +84,17 @@ export default function Navbar() {
 
           {/* اطلاعات کاربر وارد شده و دکمه خروج */}
           <div className="flex items-center gap-2">
+            {showInstallButton && (
+              <button
+                type="button"
+                onClick={openPrompt}
+                aria-label="افزودن آداک به صفحهٔ اصلی"
+                title="افزودن به صفحهٔ اصلی"
+                className="flex h-10 w-10 items-center justify-center rounded-xl border border-amber-500/40 bg-amber-500/10 text-amber-400 transition hover:bg-amber-500/20 lg:hidden"
+              >
+                <Download className="h-5 w-5" />
+              </button>
+            )}
             {user && (
               <div className="flex items-center gap-1.5 sm:gap-2 bg-slate-800/90 border border-slate-700/80 px-2.5 sm:px-3 py-1.5 rounded-2xl">
                 <div className={`p-1 rounded-lg ${isAdmin ? 'bg-amber-500/20 text-amber-400' : 'bg-blue-500/20 text-blue-400'}`}>
